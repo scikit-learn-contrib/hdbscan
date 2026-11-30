@@ -56,9 +56,10 @@ and HDBSCAN model on our data.
 
 The ``min_cluster_size`` parameter is unimportant in this case in that it is
 only used in the creation of our condensed tree which we won't be using here.
-Now we choose a ``cut_distance`` which is just another name for the epsilon
-threshold in DBSCAN and will be passed to our
-:py:meth:`~hdbscan.hdbscan_.dbscan_clustering` method.
+The :py:meth:`~hdbscan.hdbscan_.HDBSCAN.dbscan_clustering` method keeps tree
+merges at mutual reachability distances strictly below ``cut_distance``.
+Scikit-learn's DBSCAN includes neighbors at distances up to and including
+``eps``.
 
 .. code:: python
 
@@ -69,16 +70,25 @@ threshold in DBSCAN and will be passed to our
 .. image:: images/dbscan_from_hdbscan_clustering.png
     :align: center
 
-It should be noted that a DBSCAN* clustering extracted from our HDBSCAN* tree will
-not precisely match the clustering results from sklearn's DBSCAN implementation.
-Our clustering results should better match DBSCAN* (which can be thought of as
-DBSCAN without the border points).  As such when comparing the two results one
-should expect them to mostly differ in the points that DBSCAN considers boarder
-points.  We'll deal with
-this by only looking at the comparison of our clustering results based on the points identified
-by DBSCAN as core points.  We can see below that the differences between these two
-clusterings mostly occur in the boundaries of the clusters.  This matches our
-intuition of stability within the core points.
+For example, the four vertices of a unit square are all core points for
+scikit-learn's DBSCAN at ``eps=1`` and ``min_samples=2``. The tree merges
+the vertices at distance 1. Cutting at exactly 1 leaves four singletons,
+each too small to form a cluster.
+
+>>> from hdbscan import HDBSCAN
+>>> from sklearn.cluster import DBSCAN
+>>> square = [[0, 0], [0, 1], [1, 0], [1, 1]]
+>>> DBSCAN(eps=1, min_samples=2).fit_predict(square).tolist()
+[0, 0, 0, 0]
+>>> clusterer = HDBSCAN(min_cluster_size=2, min_samples=2).fit(square)
+>>> clusterer.dbscan_clustering(cut_distance=1, min_cluster_size=2).tolist()
+[-1, -1, -1, -1]
+
+Border points can also change the results. DBSCAN can assign them to a
+cluster, while DBSCAN* leaves them as noise. Returning to the original
+dataset, the comparison below uses only the points that scikit-learn's
+DBSCAN identifies as core points. Most differences in this dataset occur
+near cluster boundaries.
 
 .. image:: images/dbscan_from_hdbscan_comparision.png
     :align: center
