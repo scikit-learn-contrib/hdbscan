@@ -864,6 +864,19 @@ def test_hdbscan_persistence_threshold():
     assert len(unique_labels) == 7
 
 
+@pytest.mark.parametrize("allow_single_cluster", [False, True])
+def test_persistence_threshold_with_only_root(allow_single_cluster):
+    points = np.arange(8, dtype=float).reshape(-1, 1)
+    options = dict(min_cluster_size=5, allow_single_cluster=allow_single_cluster)
+    baseline = HDBSCAN(**options).fit(points)
+    pruned = HDBSCAN(cluster_selection_persistence=0.5, **options).fit(points)
+
+    assert_array_equal(
+        pruned.condensed_tree_.to_numpy(), baseline.condensed_tree_.to_numpy()
+    )
+    assert_array_equal(pruned.labels_, baseline.labels_)
+
+
 def test_hdbscan_cluster_selection_epsilon_max():
     """Test that reducing the cluster_selection_epsilon_max parameter
     results in more clusters with smaller sizes being found."""
