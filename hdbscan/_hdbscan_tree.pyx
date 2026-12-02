@@ -787,6 +787,8 @@ cpdef np.ndarray simplify_hierarchy(np.ndarray condensed_tree,
     """Remove leaves with persistence below threshold."""
     cdef np.intp_t n_points = condensed_tree['parent'][0]
     cdef np.ndarray cluster_tree = condensed_tree[condensed_tree['child'] >= n_points]
+    if cluster_tree.shape[0] == 0:
+        return condensed_tree
     cdef np.intp_t n_nodes = cluster_tree['child'][-1] + 1
 
     # track state and changes
