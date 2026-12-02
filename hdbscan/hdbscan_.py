@@ -553,11 +553,11 @@ def hdbscan(
         is not aware of this argument. This is the minimum epsilon allowed.
 
     cluster_selection_persistence: float, optional (default=0.0)
-        A persistence threshold. Clusters with a persistence lower than this
-        value will be merged. Note that this should not be used if we want to
-        predict the cluster labels for new points in future (e.g. using
-        approximate_predict), as the approximate_predict function is not aware
-        of this argument.
+        Minimum lifetime of a leaf in the condensed tree, measured as the
+        difference in lambda (inverse distance) between its birth and death.
+        Shorter-lived leaves are merged before flat clusters are selected.
+        The ``approximate_predict`` function does not use this threshold
+        when assigning new points to clusters.
 
     alpha : float, optional (default=1.0)
         A distance scaling parameter as used in robust single linkage.
@@ -666,11 +666,9 @@ def hdbscan(
         0.
 
     cluster_persistence : array, shape  (n_clusters, )
-        A score of how persistent each cluster is. A score of 1.0 represents
-        a perfectly stable cluster that persists over all distance scales,
-        while a score of 0.0 represents a perfectly ephemeral cluster. These
-        scores can be gauge the relative coherence of the clusters output
-        by the algorithm.
+        Stability of each selected cluster, normalized using its number of
+        assigned points and the largest lambda in the condensed tree. This
+        dimensionless score can be below ``cluster_selection_persistence``.
 
     condensed_tree : record array
         The condensed cluster hierarchy used to generate clusters.
@@ -958,8 +956,9 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         See [5]_ for more information.
 
     cluster_selection_persistence: float, optional (default=0.0)
-        A persistence threshold. Clusters with a persistence lower than this
-        value will be merged.
+        Minimum lifetime of a leaf in the condensed tree, measured as the
+        difference in lambda (inverse distance) between its birth and death.
+        Shorter-lived leaves are merged before flat clusters are selected.
 
     algorithm : string, optional (default='best')
         Exactly which algorithm to use; hdbscan has variants specialised
@@ -1065,11 +1064,9 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         persist as part of the cluster.
 
     cluster_persistence_ : ndarray, shape (n_clusters, )
-        A score of how persistent each cluster is. A score of 1.0 represents
-        a perfectly stable cluster that persists over all distance scales,
-        while a score of 0.0 represents a perfectly ephemeral cluster. These
-        scores can be gauge the relative coherence of the clusters output
-        by the algorithm.
+        Stability of each selected cluster, normalized using its number of
+        assigned points and the largest lambda in the condensed tree. This
+        dimensionless score can be below ``cluster_selection_persistence``.
 
     condensed_tree_ : CondensedTree object
         The condensed tree produced by HDBSCAN. The object has methods
