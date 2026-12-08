@@ -13,6 +13,7 @@ from hdbscan.flat import (HDBSCAN_flat,
 from sklearn.datasets import make_blobs, make_moons
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
+from sklearn.metrics import pairwise_distances
 from sklearn.utils._testing import assert_array_equal, assert_array_less
 
 # Ignore future warnings thrown by sklearn
@@ -42,6 +43,18 @@ X_test = scaler.transform(X_test)
 
 def n_clusters_from_labels(labels_):
     return np.amax(labels_) + 1
+
+
+def test_flat_precomputed_distances():
+    points, _ = make_blobs(n_samples=90, centers=3, cluster_std=0.2,
+                           random_state=1)
+    distances = pairwise_distances(points)
+
+    clusterer = HDBSCAN_flat(distances, n_clusters=3,
+                             metric='precomputed', min_cluster_size=5)
+
+    assert np.unique(clusterer.labels_[clusterer.labels_ >= 0]).size == 3
+    assert clusterer._prediction_data is None
 
 
 def test_flat_base_default():

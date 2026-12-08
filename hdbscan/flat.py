@@ -202,10 +202,11 @@ def HDBSCAN_flat(X, n_clusters=None,
 
     # PredictionData attached to HDBSCAN should also change.
     # A function re_init is defined in this module to handle this.
-    re_init(new_clusterer.prediction_data_,
-            new_clusterer.condensed_tree_,
-            new_clusterer.cluster_selection_method,
-            cluster_selection_epsilon=epsilon)
+    if new_clusterer._prediction_data is not None:
+        re_init(new_clusterer.prediction_data_,
+                new_clusterer.condensed_tree_,
+                new_clusterer.cluster_selection_method,
+                cluster_selection_epsilon=epsilon)
     return new_clusterer
 
 
