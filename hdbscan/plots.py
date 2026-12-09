@@ -90,9 +90,9 @@ class CondensedTree(object):
                    points in the cluster at a given lambda value).
                    (default False)
 
-        max_rectangles_per_icicle : int, optional
+        max_rectangle_per_icicle : int, optional
             To simplify the plot this method will only emit
-            ``max_rectangles_per_icicle`` bars per branch of the dendrogram.
+            ``max_rectangle_per_icicle`` bars per branch of the dendrogram.
             This ensures that we don't suffer from massive overplotting in
             cases with a lot of data points.
 
