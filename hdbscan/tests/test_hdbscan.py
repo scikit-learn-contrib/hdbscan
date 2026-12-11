@@ -736,6 +736,47 @@ def test_hdbscan_all_points_membership_vectors():
     assert_array_equal(vects, np.zeros(clusterer.prediction_data_.raw_data.shape[0]))
 
 
+def test_hdbscan_single_cluster_membership_vectors():
+    rng = np.random.default_rng(0)
+    data = rng.normal(size=(54, 2))
+    clusterer = HDBSCAN(
+        min_samples=10,
+        prediction_data=True,
+        allow_single_cluster=True,
+        core_dist_n_jobs=1,
+    ).fit(data)
+
+    # Confirm the condensed tree has only the root cluster (no sub-cluster splits)
+    assert clusterer.prediction_data_.cluster_tree.shape[0] == 0
+    assert (clusterer.labels_ == 0).any()
+
+    vects = all_points_membership_vectors(clusterer)
+    assert vects.shape == (data.shape[0], 1)
+    assert np.all(np.isfinite(vects))
+    assert np.all((vects >= 0.0) & (vects <= 1.0))
+
+    root = clusterer.condensed_tree_._raw_tree["parent"].min()
+    assert root in clusterer.prediction_data_.leaf_max_lambdas
+
+    in_cluster = clusterer.labels_ == 0
+    assert_array_almost_equal(
+        vects[in_cluster, 0], clusterer.probabilities_[in_cluster]
+    )
+
+    # New-point membership prediction should also work on a root-only cluster tree
+    core_point = clusterer.prediction_data_.exemplars[0][0]
+    far_point = np.array([100.0, 100.0])
+    query = np.vstack([core_point, far_point])
+    new_vects = membership_vector(clusterer, query)
+    assert new_vects.shape == (2, 1)
+    assert np.all(np.isfinite(new_vects))
+    assert np.all((new_vects >= 0.0) & (new_vects <= 1.0))
+    assert new_vects[0, 0] > new_vects[1, 0]
+
+    flat_vects = membership_vector_flat(clusterer, query)
+    assert_array_almost_equal(flat_vects, new_vects)
+
+
 def test_hdbscan_badargs():
     with pytest.raises(ValueError):
         hdbscan(X="fail")

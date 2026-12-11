@@ -191,11 +191,7 @@ class PredictionData(object):
 
         self.cluster_tree = raw_condensed_tree[raw_condensed_tree['child_size'] > 1]
         self.max_lambdas = {}
-        self.leaf_max_lambdas = {}
         self.exemplars = []
-
-        all_clusters = set(np.hstack([self.cluster_tree['parent'],
-                                      self.cluster_tree['child']]))
 
         # Group the raw tree by parent once instead of re-scanning it per
         # cluster/leaf below (see _group_by_parent).
@@ -203,8 +199,9 @@ class PredictionData(object):
         # Index the cluster tree once instead of scanning it at every node walked.
         parent_to_children = _build_parent_to_children(self.cluster_tree)
 
-        for cluster in all_clusters:
-            self.leaf_max_lambdas[cluster] = group_max_lambda[cluster]
+        # Populate from all parent clusters in the raw condensed tree (not only
+        # cluster_tree) so root-only single-cluster trees are included.
+        self.leaf_max_lambdas = dict(group_max_lambda)
 
         for cluster in selected_clusters:
             self.max_lambdas[cluster] = group_max_lambda[cluster]
