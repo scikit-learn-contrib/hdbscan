@@ -298,6 +298,44 @@ def test_hdbscan_boruvka_balltree():
         hdbscan(X, algorithm="boruvka_balltree", metric="cosine")
 
 
+def assert_balltree_exact_mst(data, min_samples, leaf_size):
+    distances = distance.squareform(distance.pdist(data))
+    core_distances = np.sort(distances, axis=1)[:, min_samples]
+    mutual_reachability = np.maximum(
+        distances, np.maximum(core_distances[:, None], core_distances[None, :])
+    )
+    np.fill_diagonal(mutual_reachability, 0)
+    expected = sparse.csgraph.minimum_spanning_tree(mutual_reachability).data
+
+    clusterer = HDBSCAN(
+        algorithm="boruvka_balltree", min_samples=min_samples, leaf_size=leaf_size,
+        approx_min_span_tree=False, gen_min_span_tree=True, core_dist_n_jobs=1,
+    ).fit(data)
+    actual = clusterer.minimum_spanning_tree_.to_numpy()[:, 2]
+
+    # Different choices of tied edges still have the same sorted MST weights.
+    np.testing.assert_allclose(
+        np.sort(actual), np.sort(expected), rtol=1e-9, atol=1e-12
+    )
+
+
+@pytest.mark.parametrize("seed", [13, 19, 123])
+@pytest.mark.parametrize("leaf_size", [5, 40])
+def test_hdbscan_boruvka_balltree_exact_mst(seed, leaf_size):
+    data = np.random.default_rng(seed).uniform(size=(500, 3))
+    assert_balltree_exact_mst(data, min_samples=5, leaf_size=leaf_size)
+
+
+def test_hdbscan_boruvka_balltree_exact_mst_mixed_density():
+    rng = np.random.default_rng(168)
+    centers = rng.normal(size=(5, 8)) * 5
+    data = np.concatenate([
+        rng.normal(center, scale, size=(300, 8))
+        for center, scale in zip(centers, [0.05, 0.2, 0.7, 2, 5])
+    ])
+    assert_balltree_exact_mst(data, min_samples=15, leaf_size=40)
+
+
 def test_hdbscan_generic():
     labels, p, persist, ctree, ltree, mtree = hdbscan(X, algorithm="generic")
     n_clusters_1 = len(set(labels)) - int(-1 in labels)

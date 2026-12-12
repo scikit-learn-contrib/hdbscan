@@ -1222,9 +1222,6 @@ cdef class BallTreeBoruvkaAlgorithm (object):
 
         cdef NodeData_t node1_info = self.node_data[node1]
         cdef NodeData_t node2_info = self.node_data[node2]
-        cdef NodeData_t parent_info
-        cdef NodeData_t left_info
-        cdef NodeData_t right_info
 
         cdef np.intp_t component1
         cdef np.intp_t component2
@@ -1237,8 +1234,6 @@ cdef class BallTreeBoruvkaAlgorithm (object):
         cdef np.double_t new_bound
         cdef np.double_t new_upper_bound
         cdef np.double_t new_lower_bound
-        cdef np.double_t bound_max
-        cdef np.double_t bound_min
 
         cdef np.intp_t left
         cdef np.intp_t right
@@ -1352,21 +1347,11 @@ cdef class BallTreeBoruvkaAlgorithm (object):
                     left = 2 * parent + 1
                     right = 2 * parent + 2
 
-                    parent_info = self.node_data[parent]
-                    left_info = self.node_data[left]
-                    right_info = self.node_data[right]
-
-                    bound_max = max(self.bounds_ptr[left],
+                    # Candidates belong to components, whose closest edges
+                    # need not lie inside either child. A child's radius
+                    # therefore cannot tighten the bound for its sibling.
+                    new_bound = max(self.bounds_ptr[left],
                                     self.bounds_ptr[right])
-                    bound_min = min(self.bounds_ptr[left] + 2 *
-                                    (parent_info.radius - left_info.radius),
-                                    self.bounds_ptr[right] + 2 *
-                                    (parent_info.radius - right_info.radius))
-
-                    if bound_min > 0:
-                        new_bound = min(bound_max, bound_min)
-                    else:
-                        new_bound = bound_max
 
                     if new_bound < self.bounds_ptr[parent]:
                         self.bounds_ptr[parent] = new_bound
