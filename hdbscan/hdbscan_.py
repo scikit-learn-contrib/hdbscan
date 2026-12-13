@@ -1418,7 +1418,7 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
 
         Returns
         -------
-        centroid: array of shape (n_features,)
+        medoid: array of shape (n_features,)
             A representative medoid for cluster ``cluster_id``.
         """
         if not hasattr(self, "labels_"):
@@ -1440,6 +1440,9 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
 
         dist_mat = dist_mat * cluster_membership_strengths
         medoid_index = np.argmin(dist_mat.sum(axis=1))
+        if issparse(cluster_data):
+            # Keep the selection 2D for both sparse matrices and arrays.
+            return cluster_data[[medoid_index]].toarray().ravel()
         return cluster_data[medoid_index]
 
     def dbscan_clustering(self, cut_distance, min_cluster_size=5):
