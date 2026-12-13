@@ -794,6 +794,26 @@ def test_hdbscan_sparse():
     assert n_clusters == 3
 
 
+@pytest.mark.parametrize("sparse_type", ["csr_matrix", "csr_array"])
+def test_hdbscan_sparse_weighted_medoid(sparse_type):
+    if not hasattr(sparse, sparse_type):
+        pytest.skip("This SciPy version does not support sparse arrays")
+    data, _ = make_blobs(
+        n_samples=30, centers=[(0, 0), (8, 8)], random_state=8, cluster_std=0.35
+    )
+    clusterer = HDBSCAN(min_cluster_size=5).fit(getattr(sparse, sparse_type)(data))
+
+    for cluster_id in (0, 1):
+        mask = clusterer.labels_ == cluster_id
+        members = data[mask]
+        costs = distance.cdist(members, members) @ clusterer.probabilities_[mask]
+        medoid = clusterer.weighted_cluster_medoid(cluster_id)
+
+        assert isinstance(medoid, np.ndarray)
+        assert medoid.shape == (data.shape[1],)
+        assert_array_equal(medoid, members[np.argmin(costs)])
+
+
 def test_hdbscan_caching():
 
     cachedir = mkdtemp()
