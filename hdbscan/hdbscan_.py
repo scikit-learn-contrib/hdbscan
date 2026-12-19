@@ -961,6 +961,12 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         A persistence threshold. Clusters with a persistence lower than this
         value will be merged.
 
+    max_cluster_size : int, optional (default=0)
+        Maximum cluster size considered by the EOM cluster selection method.
+        A value of 0 imposes no limit. This parameter has no effect with leaf
+        selection. Clusters merged by ``cluster_selection_epsilon`` can exceed
+        this limit. ``approximate_predict`` does not account for this parameter.
+
     algorithm : string, optional (default='best')
         Exactly which algorithm to use; hdbscan has variants specialised
         for different characteristics of the data. By default this is set
