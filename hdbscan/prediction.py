@@ -725,6 +725,10 @@ def membership_vector(clusterer, points_to_predict):
     clusters = np.array(
         sorted(list(clusterer.condensed_tree_._select_clusters()))).astype(np.intp)
 
+    # When no clusters found, return array of 0's
+    if clusters.size == 0:
+        return np.zeros(points_to_predict.shape[0])
+
     result = np.empty((points_to_predict.shape[0], clusters.shape[0]),
                       dtype=np.float64)
 
