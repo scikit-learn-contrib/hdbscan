@@ -477,6 +477,10 @@ def membership_vector_flat(
     # Flat clustering from prediction data
     clusters = clusters_from_prediction_data(prediction_data)
 
+    # When no clusters found, return array of 0's
+    if clusters.size == 0:
+        return np.zeros(points_to_predict.shape[0])
+
     # Initialize probabilities
     result = np.empty((points_to_predict.shape[0], clusters.shape[0]),
                       dtype=np.float64)

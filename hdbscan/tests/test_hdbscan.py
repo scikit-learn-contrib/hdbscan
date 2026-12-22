@@ -736,6 +736,14 @@ def test_hdbscan_all_points_membership_vectors():
     assert_array_equal(vects, np.zeros(clusterer.prediction_data_.raw_data.shape[0]))
 
 
+def test_hdbscan_membership_vector_no_clusters():
+    noise = np.random.default_rng(0).uniform(size=(100, 2))
+    clusterer = HDBSCAN(prediction_data=True, min_cluster_size=40).fit(noise)
+    assert_array_equal(clusterer.labels_, -1)
+    for predict in (membership_vector, membership_vector_flat):
+        assert_array_equal(predict(clusterer, noise[:3]), np.zeros(3))
+
+
 def test_hdbscan_badargs():
     with pytest.raises(ValueError):
         hdbscan(X="fail")
