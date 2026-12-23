@@ -66,6 +66,24 @@ def test_refit_lazy_cached_results(attribute, cache_before_refit):
     assert_array_almost_equal(getattr(clusterer, attribute), getattr(fresh, attribute))
 
 
+@pytest.mark.parametrize(
+    "points, expected_clusters, expected_score",
+    [([0.0] * 8, 1, 0.0), ([0.0] * 4 + [10.0] * 4, 2, 1.0)],
+)
+def test_relative_validity_duplicate_points(points, expected_clusters, expected_score):
+    clusterer = HDBSCAN(
+        min_cluster_size=3,
+        min_samples=2,
+        allow_single_cluster=True,
+        gen_min_span_tree=True,
+        algorithm="prims_kdtree",
+    ).fit(np.array(points).reshape(-1, 1))
+
+    assert_array_equal(np.unique(clusterer.labels_), np.arange(expected_clusters))
+    with np.errstate(invalid="raise"):
+        assert clusterer.relative_validity_ == pytest.approx(expected_score)
+
+
 @pytest.mark.parametrize("cache", ["prediction_data", "branch_detection_data"])
 @pytest.mark.parametrize("generate_on_fit", [False, True])
 def test_refit_optional_cached_data(cache, generate_on_fit):

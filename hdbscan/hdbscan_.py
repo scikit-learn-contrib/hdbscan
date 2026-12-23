@@ -1661,7 +1661,10 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         DSPC_wrt[np.where(DSPC_wrt == np.inf)] = correction
 
         denom = np.maximum(DSPC_wrt, DSC)
-        V_index = (DSPC_wrt - DSC) / denom
+        # Zero separation and zero sparseness contribute a neutral score.
+        V_index = np.divide(
+            DSPC_wrt - DSC, denom, out=np.zeros_like(denom), where=denom != 0
+        )
         score = np.sum(cluster_size * V_index / total)
         self._relative_validity = score
         return self._relative_validity
