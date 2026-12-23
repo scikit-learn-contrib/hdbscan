@@ -852,6 +852,33 @@ def test_hdbscan_allow_single_cluster_with_epsilon():
     assert counts[unique_labels == -1] == 2
 
 
+@pytest.mark.parametrize("cluster_selection_epsilon", [0.0, 0.2])
+def test_hdbscan_allow_single_cluster_with_leaf(cluster_selection_epsilon):
+    np.random.seed(0)
+    no_structure = np.random.rand(150, 2)
+    # No split can leave two clusters of 80 points, so the cluster tree is
+    # empty and the root is its own (only) leaf.
+    params = dict(
+        min_cluster_size=80,
+        min_samples=5,
+        cluster_selection_epsilon=cluster_selection_epsilon,
+        allow_single_cluster=True,
+    )
+    eom = HDBSCAN(cluster_selection_method="eom", **params).fit(no_structure)
+    leaf = HDBSCAN(cluster_selection_method="leaf", **params).fit(no_structure)
+
+    assert set(eom.labels_) == {-1, 0}
+    assert_array_equal(leaf.labels_, eom.labels_)
+    assert_array_almost_equal(leaf.probabilities_, eom.probabilities_)
+
+    # The root is still not a cluster unless a single cluster is allowed
+    params["allow_single_cluster"] = False
+    labels = HDBSCAN(cluster_selection_method="leaf", **params).fit_predict(
+        no_structure
+    )
+    assert_array_equal(labels, np.full(150, -1))
+
+
 def test_hdbscan_persistence_threshold():
     np.random.seed(0)
     no_structure = np.random.rand(150, 2)

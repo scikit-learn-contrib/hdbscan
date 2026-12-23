@@ -1000,11 +1000,10 @@ cpdef tuple get_clusters(np.ndarray tree, dict stability,
         else:
             leaves = set()
         if len(leaves) == 0:
-            for c in is_cluster:
-                is_cluster[c] = False
-            is_cluster[tree['parent'].min()] = True
-
-        if cluster_selection_epsilon != 0.0:
+            # Without any split the root is its own leaf. It is only a key of
+            # is_cluster (and so only selected) with allow_single_cluster.
+            selected_clusters = {tree['parent'].min()}
+        elif cluster_selection_epsilon != 0.0:
             selected_clusters = _epsilon_search_fast(
                 leaves, child_lookup, parent_to_children,
                 cluster_selection_epsilon, allow_single_cluster, ct_root)
