@@ -278,6 +278,12 @@ def density_separation(X, labels, cluster_id1, cluster_id2,
     else:
         cluster1 = X[labels == cluster_id1][internal_nodes1]
         cluster2 = X[labels == cluster_id2][internal_nodes2]
+        # Use the SciPy names for aliases accepted by pairwise_distances
+        # when computing the within-cluster distances.
+        if metric in ('manhattan', 'l1'):
+            metric = 'cityblock'
+        elif metric == 'l2':
+            metric = 'euclidean'
         distance_matrix = cdist(cluster1, cluster2, metric, **kwd_args)
 
     if no_coredist:

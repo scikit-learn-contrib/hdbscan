@@ -97,3 +97,22 @@ def test_validity_index_precomputed_mst_raw_dist():
                             metric="precomputed", d=1, mst_raw_dist=True)
 
     assert_allclose(actual, expected, rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("alias, metric", [
+    ("manhattan", "cityblock"), ("l1", "cityblock"), ("l2", "euclidean")
+])
+def test_validity_index_distance_aliases(alias, metric):
+    points = np.array([[0., 0.], [1., 2.], [2., 0.], [3., 1.]])
+    data = np.vstack([points, points + 10])
+    labels = np.repeat([0, 1], len(points))
+
+    expected, expected_clusters = validity_index(
+        data, labels, metric=metric, per_cluster_scores=True
+    )
+    actual, actual_clusters = validity_index(
+        data, labels, metric=alias, per_cluster_scores=True
+    )
+
+    assert_allclose(actual, expected)
+    assert_allclose(actual_clusters, expected_clusters)
