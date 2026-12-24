@@ -917,3 +917,46 @@ def test_hdbscan_is_sklearn_estimator():
 # def test_pickle():
 # def test_dbscan_core_samples_toy():
 # def test_boundaries():
+
+
+@pytest.mark.parametrize("cluster_selection_epsilon", [0.0, 0.7])
+def test_tied_distances_do_not_depend_on_row_order(cluster_selection_epsilon):
+    """Points at the same distance from everything are noise in any order."""
+    # Two groups of three, and three points far from everything
+    distances = np.full((9, 9), 7.0)
+    distances[:3, :3] = 0.1
+    distances[3:6, 3:6] = 0.2
+    np.fill_diagonal(distances, 0.0)
+    expected = np.array([0, 0, 0, 1, 1, 1, -1, -1, -1])
+
+    random_state = np.random.RandomState(0)
+    for _ in range(20):
+        order = random_state.permutation(9)
+        labels = HDBSCAN(
+            metric="precomputed",
+            min_cluster_size=3,
+            min_samples=2,
+            allow_single_cluster=True,
+            cluster_selection_epsilon=cluster_selection_epsilon,
+        ).fit_predict(distances[np.ix_(order, order)])
+        assert_array_equal(labels == -1, expected[order] == -1)
+        assert len(set(zip(expected[order], labels))) == 3
+
+
+def test_condense_tree_undoes_tied_merges_together():
+    from hdbscan._hdbscan_tree import condense_tree
+
+    # {0, 1, 2} merge at 1.0; 3, 4 and 5 join at 2.0 as a tied group of three
+    hierarchy = np.array(
+        [
+            [0, 1, 1.0, 2],
+            [2, 6, 1.0, 3],
+            [3, 4, 2.0, 2],
+            [5, 8, 2.0, 3],
+            [7, 9, 2.0, 6],
+        ]
+    )
+    tree = condense_tree(hierarchy, 3)
+    assert np.all(tree["child_size"] == 1)
+    departures = dict(zip(tree["child"], tree["lambda_val"]))
+    assert departures == {0: 1.0, 1: 1.0, 2: 1.0, 3: 0.5, 4: 0.5, 5: 0.5}
