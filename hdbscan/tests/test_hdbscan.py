@@ -917,3 +917,27 @@ def test_hdbscan_is_sklearn_estimator():
 # def test_pickle():
 # def test_dbscan_core_samples_toy():
 # def test_boundaries():
+
+
+@pytest.mark.parametrize("cluster_selection_epsilon", [0.0, 0.5])
+def test_single_cluster_persistence_is_at_most_one(cluster_selection_epsilon):
+    random_state = np.random.RandomState(0)
+    data = np.vstack(
+        (random_state.normal(size=(40, 2)), random_state.uniform(-8, 8, (10, 2)))
+    )
+    clusterer = HDBSCAN(
+        min_cluster_size=5,
+        min_samples=2,
+        allow_single_cluster=True,
+        cluster_selection_epsilon=cluster_selection_epsilon,
+    ).fit(data)
+    assert set(clusterer.labels_) == {-1, 0}
+
+    # Every point counts towards the root's stability, labelled or not
+    tree = clusterer.condensed_tree_.to_numpy()
+    root = tree[tree["parent"] == tree["parent"].min()]
+    expected = np.sum(root["lambda_val"] * root["child_size"]) / (
+        len(data) * tree["lambda_val"].max()
+    )
+    assert_array_almost_equal(clusterer.cluster_persistence_, [expected])
+    assert 0.0 <= clusterer.cluster_persistence_[0] <= 1.0
