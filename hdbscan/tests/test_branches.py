@@ -244,14 +244,14 @@ def test_min_cluster_size():
 def test_label_sides_as_branches():
     c = HDBSCAN(min_cluster_size=5, branch_detection_data=True).fit(X)
     b = BranchDetector(label_sides_as_branches=True).fit(c)
-    check_detected_groups(b, n_branches=8)
+    check_detected_groups(b, n_branches=6)
 
 
 def test_max_cluster_size():
     """Suppresses one branch."""
     c = HDBSCAN(min_cluster_size=5, branch_detection_data=True).fit(X)
     b = BranchDetector(label_sides_as_branches=True, max_cluster_size=50).fit(c)
-    check_detected_groups(b, n_branches=7)
+    check_detected_groups(b, n_branches=5)
 
 
 def test_override_cluster_labels():
@@ -282,9 +282,8 @@ def test_allow_single_cluster_with_filters():
     ).fit(c)
     unique_labels = np.unique(b.labels_)
     assert len(unique_labels) == 6
-    # Mac & Windows give 71, Linux gives 72. Probably different random values.
     num_noise = np.sum(b.branch_probabilities_ == 0)
-    assert (num_noise == 71) | (num_noise == 72)
+    assert num_noise == 74
 
     # Adding persistence removes some branches
     b = BranchDetector(

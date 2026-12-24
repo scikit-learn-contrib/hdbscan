@@ -43,6 +43,27 @@ cdef np.intp_t bfs_from_hierarchy(const np.double_t[:, :] hierarchy,
     return num_found
 
 
+cdef inline np.intp_t surviving_size(const np.double_t[:, :] hierarchy,
+                                     const np.intp_t[::1] tied_size,
+                                     np.intp_t child,
+                                     double distance,
+                                     np.intp_t num_points,
+                                     np.intp_t min_cluster_size) noexcept nogil:
+    """
+    Number of points below ``child`` that are still in a cluster once every
+    merge at ``distance`` is undone. ``child`` is a child of a merge at
+    ``distance``; if it was itself merged at that distance it comes apart too.
+    """
+    cdef np.intp_t size = 1
+
+    if child >= num_points:
+        if hierarchy[child - num_points, 2] == distance:
+            return tied_size[child - num_points]
+        size = <np.intp_t> hierarchy[child - num_points, 3]
+
+    return size if size >= min_cluster_size else 0
+
+
 cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
                                np.intp_t min_cluster_size=10):
     """Condense a tree according to a minimum cluster size. This is akin
@@ -50,6 +71,9 @@ cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
     tree that is easier to visualize. We include extra information on the
     lambda value at which individual points depart clusters for later
     analysis and computation.
+
+    Merges at the same distance are undone together, so the result does not
+    depend on the arbitrary order in which the hierarchy lists them.
 
     Parameters
     ----------
@@ -79,12 +103,14 @@ cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
     cdef np.intp_t j
 
     cdef np.ndarray[np.intp_t, ndim=1] relabel
+    cdef np.ndarray[np.intp_t, ndim=1] leaves_from
     cdef np.ndarray[np.int8_t, ndim=1] ignore
 
     cdef np.intp_t node
     cdef np.intp_t sub_node
     cdef np.intp_t left
     cdef np.intp_t right
+    cdef double distance
     cdef double lambda_value
     cdef np.intp_t left_count
     cdef np.intp_t right_count
@@ -102,8 +128,22 @@ cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
     if num_nodes != root + 1:
         raise ValueError("hierarchy is not a valid single linkage tree")
 
+    # Children precede their parent in the hierarchy, so one pass suffices.
+    cdef np.intp_t[::1] tied_size = np.empty(hierarchy.shape[0], dtype=np.intp)
+    for i in range(hierarchy.shape[0]):
+        distance = hierarchy_view[i, 2]
+        tied_size[i] = (
+            surviving_size(hierarchy_view, tied_size, <np.intp_t> hierarchy_view[i, 0],
+                           distance, num_points, min_cluster_size) +
+            surviving_size(hierarchy_view, tied_size, <np.intp_t> hierarchy_view[i, 1],
+                           distance, num_points, min_cluster_size))
+
     relabel = np.empty(root + 1, dtype=np.intp)
     relabel[root] = num_points
+    # The cluster that points leave when they drop out at a node: the one that
+    # existed before any merge at the node's distance was undone.
+    leaves_from = np.empty(root + 1, dtype=np.intp)
+    leaves_from[root] = num_points
     ignore = np.zeros(num_nodes, dtype=np.int8)
 
     cdef np.intp_t max_result_size = 2 * num_points
@@ -120,22 +160,18 @@ cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
 
         left = <np.intp_t> hierarchy[node - num_points, 0]
         right = <np.intp_t> hierarchy[node - num_points, 1]
-        if hierarchy[node - num_points, 2] > 0.0:
-            lambda_value = 1.0 / hierarchy[node - num_points, 2]
+        distance = hierarchy_view[node - num_points, 2]
+        if distance > 0.0:
+            lambda_value = 1.0 / distance
         else:
             lambda_value = INFTY
 
-        if left >= num_points:
-            left_count = <np.intp_t> hierarchy[left - num_points, 3]
-        else:
-            left_count = 1
+        left_count = surviving_size(hierarchy_view, tied_size, left, distance,
+                                    num_points, min_cluster_size)
+        right_count = surviving_size(hierarchy_view, tied_size, right, distance,
+                                     num_points, min_cluster_size)
 
-        if right >= num_points:
-            right_count = <np.intp_t> hierarchy[right - num_points, 3]
-        else:
-            right_count = 1
-
-        if left_count >= min_cluster_size and right_count >= min_cluster_size:
+        if left_count > 0 and right_count > 0:
             relabel[left] = next_label
             next_label += 1
             res_parent[pos] = relabel[node]; res_child[pos] = relabel[left]
@@ -148,12 +184,12 @@ cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
             res_lambda[pos] = lambda_value; res_size[pos] = right_count
             pos += 1
 
-        elif left_count < min_cluster_size and right_count < min_cluster_size:
+        elif left_count == 0 and right_count == 0:
             num_sub_nodes = bfs_from_hierarchy(hierarchy_view, left, num_points, sub_nodes)
             for j in range(num_sub_nodes):
                 sub_node = sub_nodes[j]
                 if sub_node < num_points:
-                    res_parent[pos] = relabel[node]; res_child[pos] = sub_node
+                    res_parent[pos] = leaves_from[node]; res_child[pos] = sub_node
                     res_lambda[pos] = lambda_value; res_size[pos] = 1
                     pos += 1
                 ignore[sub_node] = True
@@ -162,18 +198,18 @@ cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
             for j in range(num_sub_nodes):
                 sub_node = sub_nodes[j]
                 if sub_node < num_points:
-                    res_parent[pos] = relabel[node]; res_child[pos] = sub_node
+                    res_parent[pos] = leaves_from[node]; res_child[pos] = sub_node
                     res_lambda[pos] = lambda_value; res_size[pos] = 1
                     pos += 1
                 ignore[sub_node] = True
 
-        elif left_count < min_cluster_size:
+        elif left_count == 0:
             relabel[right] = relabel[node]
             num_sub_nodes = bfs_from_hierarchy(hierarchy_view, left, num_points, sub_nodes)
             for j in range(num_sub_nodes):
                 sub_node = sub_nodes[j]
                 if sub_node < num_points:
-                    res_parent[pos] = relabel[node]; res_child[pos] = sub_node
+                    res_parent[pos] = leaves_from[node]; res_child[pos] = sub_node
                     res_lambda[pos] = lambda_value; res_size[pos] = 1
                     pos += 1
                 ignore[sub_node] = True
@@ -184,10 +220,21 @@ cpdef np.ndarray condense_tree(np.ndarray[np.double_t, ndim=2] hierarchy,
             for j in range(num_sub_nodes):
                 sub_node = sub_nodes[j]
                 if sub_node < num_points:
-                    res_parent[pos] = relabel[node]; res_child[pos] = sub_node
+                    res_parent[pos] = leaves_from[node]; res_child[pos] = sub_node
                     res_lambda[pos] = lambda_value; res_size[pos] = 1
                     pos += 1
                 ignore[sub_node] = True
+
+        if left_count > 0:
+            if left >= num_points and hierarchy_view[left - num_points, 2] == distance:
+                leaves_from[left] = leaves_from[node]
+            else:
+                leaves_from[left] = relabel[left]
+        if right_count > 0:
+            if right >= num_points and hierarchy_view[right - num_points, 2] == distance:
+                leaves_from[right] = leaves_from[node]
+            else:
+                leaves_from[right] = relabel[right]
 
     cdef np.ndarray result = np.empty(pos, dtype=[('parent', np.intp),
                                                    ('child', np.intp),
