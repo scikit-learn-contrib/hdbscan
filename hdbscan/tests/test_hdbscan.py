@@ -32,7 +32,8 @@ from tempfile import mkdtemp
 from functools import wraps
 import pytest
 
-from sklearn import datasets
+from sklearn import config_context, datasets
+from sklearn.metrics import pairwise
 
 import warnings
 
@@ -815,6 +816,42 @@ def test_hdbscan_centroids_medoids():
 
         medoid = clusterer.weighted_cluster_medoid(idx)
         assert_array_almost_equal(medoid, center, decimal=1)
+
+
+@pytest.mark.parametrize("metric", ["euclidean", "manhattan"])
+def test_weighted_medoid_respects_working_memory(metric, monkeypatch):
+    clusterer = HDBSCAN(metric=metric).fit(X)
+    mask = clusterer.labels_ == 0
+    points = X[mask]
+    distances = pairwise.pairwise_distances(points, metric=metric)
+    costs = (distances * clusterer.probabilities_[mask]).sum(axis=1)
+
+    rows = []
+    distance_fn = pairwise.PAIRWISE_DISTANCE_FUNCTIONS[metric]
+
+    def record_rows(X, Y=None, **kwargs):
+        rows.append(X.shape[0])
+        return distance_fn(X, Y, **kwargs)
+
+    monkeypatch.setitem(pairwise.PAIRWISE_DISTANCE_FUNCTIONS, metric, record_rows)
+    with config_context(working_memory=0.01):
+        medoid = clusterer.weighted_cluster_medoid(0)
+
+    assert_array_equal(medoid, points[costs.argmin()])
+    assert sum(rows) == len(points)
+    assert max(rows) < len(points)
+
+
+def test_weighted_medoid_cosine_tie_across_chunks():
+    clusterer = HDBSCAN(metric="cosine")
+    clusterer._raw_data = np.array([[0., 0.], [1., 0.], [0., 1.]])
+    clusterer.labels_ = np.zeros(3, dtype=int)
+    clusterer.probabilities_ = np.ones(3)
+
+    # Each point has distance one to both others. The first should win the
+    # tie even when its zero vector is compared to itself in a separate block.
+    with config_context(working_memory=32 / 2**20):
+        assert_array_equal(clusterer.weighted_cluster_medoid(0), [0., 0.])
 
 
 def test_hdbscan_no_centroid_medoid_for_noise():
