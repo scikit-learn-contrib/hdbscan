@@ -9,6 +9,7 @@ from sklearn.metrics import pairwise_distances
 from scipy.sparse import issparse
 
 from joblib import Memory
+from joblib.parallel import cpu_count
 from sklearn.utils import check_array
 
 from ._hdbscan_linkage import mst_linkage_core, mst_linkage_core_vector, label
@@ -117,7 +118,8 @@ def _rsl_boruvka_kdtree(X, k=5, alpha=1.0,
 
     tree = KDTree(X, metric=metric, leaf_size=leaf_size, **kwargs)
     alg = KDTreeBoruvkaAlgorithm(tree, min_samples, metric=metric,
-                                 alpha=alpha, leaf_size=leaf_size, **kwargs)
+                                 alpha=alpha, leaf_size=leaf_size,
+                                 n_jobs=core_dist_n_jobs, **kwargs)
     min_spanning_tree = alg.spanning_tree()
 
     single_linkage_tree = label(min_spanning_tree)
@@ -138,7 +140,8 @@ def _rsl_boruvka_balltree(X, k=5, alpha=1.0,
 
     tree = BallTree(X, metric=metric, leaf_size=leaf_size, **kwargs)
     alg = BallTreeBoruvkaAlgorithm(tree, min_samples, metric=metric,
-                                   alpha=alpha, leaf_size=leaf_size, **kwargs)
+                                   alpha=alpha, leaf_size=leaf_size,
+                                   n_jobs=core_dist_n_jobs, **kwargs)
     min_spanning_tree = alg.spanning_tree()
 
     single_linkage_tree = label(min_spanning_tree)
