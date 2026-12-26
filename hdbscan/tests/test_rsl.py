@@ -78,6 +78,16 @@ def test_rsl_boruvka_balltree():
     assert(n_clusters_2 == n_clusters)
 
 
+@pytest.mark.parametrize("algorithm", ["boruvka_kdtree", "boruvka_balltree"])
+@pytest.mark.parametrize("core_dist_n_jobs", [1, -1, -2])
+def test_rsl_core_dist_n_jobs(algorithm, core_dist_n_jobs):
+    expected = robust_single_linkage(X, 0.4, algorithm=algorithm)[0]
+    labels = robust_single_linkage(
+        X, 0.4, algorithm=algorithm, core_dist_n_jobs=core_dist_n_jobs
+    )[0]
+    np.testing.assert_array_equal(labels, expected)
+
+
 def test_rsl_prims_balltree():
     labels, tree = robust_single_linkage(X, 0.4, algorithm='prims_balltree')
     n_clusters_1 = len(set(labels)) - int(-1 in labels)
