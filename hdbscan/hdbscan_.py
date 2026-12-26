@@ -7,7 +7,7 @@ HDBSCAN: Hierarchical Density-Based Spatial Clustering
 import numpy as np
 
 from sklearn.base import BaseEstimator, ClusterMixin
-from sklearn.metrics import pairwise_distances
+from sklearn.metrics import pairwise_distances, pairwise_distances_chunked
 from scipy.sparse import issparse
 from sklearn.neighbors import KDTree, BallTree
 from joblib import Memory
@@ -1407,8 +1407,9 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
 
     def weighted_cluster_medoid(self, cluster_id):
         """Provide an approximate representative point for a given cluster.
-        Note that this technique can be very slow and memory intensive for
-        large clusters. For faster results use the ``weighted_cluster_centroid``
+        Pairwise distances are computed in chunks using scikit-learn's
+        ``working_memory`` setting. Computation is still quadratic in cluster
+        size. For faster results use the ``weighted_cluster_centroid``
         method which is faster, but assumes a euclidean metric.
 
         Parameters
@@ -1434,12 +1435,21 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         cluster_data = self._raw_data[mask]
         cluster_membership_strengths = self.probabilities_[mask]
 
-        dist_mat = pairwise_distances(
-            cluster_data, metric=self.metric, **self._metric_kwargs
-        )
+        def weighted_sums(distances, start):
+            # Cosine distance only zeroes the diagonal for a full self-query.
+            # In particular, a zero vector would otherwise be distant from itself.
+            if self.metric == "cosine":
+                np.fill_diagonal(distances[:, start:], 0)
+            dtype = np.result_type(distances, cluster_membership_strengths)
+            distances = distances.astype(dtype, copy=False)
+            distances *= cluster_membership_strengths
+            return distances.sum(axis=1)
 
-        dist_mat = dist_mat * cluster_membership_strengths
-        medoid_index = np.argmin(dist_mat.sum(axis=1))
+        costs = pairwise_distances_chunked(
+            cluster_data, metric=self.metric, reduce_func=weighted_sums,
+            **self._metric_kwargs
+        )
+        medoid_index = np.argmin(np.concatenate(list(costs)))
         return cluster_data[medoid_index]
 
     def dbscan_clustering(self, cut_distance, min_cluster_size=5):
