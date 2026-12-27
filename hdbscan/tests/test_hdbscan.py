@@ -704,6 +704,15 @@ def test_hdbscan_approximate_predict_score():
     assert scores.max() <= 1
 
 
+def test_approximate_predict_scores_denser_than_fitted_cluster():
+    X = np.array([-3, -2, -1, 1, 2, 3, 17, 18, 19, 21, 22, 23], dtype=float)
+    clusterer = HDBSCAN(prediction_data=True).fit(X[:, None])
+
+    # Both clusters have max lambda 1/6, but their centers join at 1/3.
+    scores = approximate_predict_scores(clusterer, [[0.0], [3.0], [6.0], [20.0]])
+    assert_array_almost_equal(scores, [0.0, 0.0, 1.0 / 3.0, 0.0])
+
+
 # def test_hdbscan_membership_vector():
 #     clusterer = HDBSCAN(prediction_data=True).fit(X)
 #     vector = membership_vector(clusterer, np.array([[-1.5, -1.0]]))
