@@ -799,10 +799,9 @@ def re_init(predData, condensed_tree,
     # raw tree, used later to get exemplars and lambda values
     raw_condensed_tree = condensed_tree._raw_tree
 
-    # Re-do the cluster map: Map cluster numbers in tree (N, N+1, ..)
-    #    to the cluster labels produced as output
-    predData.cluster_map = {int(c): n for n, c in
-                            enumerate(sorted(list(selected_clusters)))}
+    # Use the same order for cluster labels and the exemplars below.
+    selected_clusters = sorted(selected_clusters)
+    predData.cluster_map = {int(c): n for n, c in enumerate(selected_clusters)}
     predData.reverse_cluster_map = {n: c for c, n in
                                     predData.cluster_map.items()}
 
