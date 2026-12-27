@@ -474,6 +474,38 @@ def test_approximate_predict_unsplit_cluster_after_branches():
 # --- Attribute Output Formats
 
 
+@pytest.mark.parametrize("method", ["full", "core"])
+@pytest.mark.parametrize("noise", [0, 5])
+def test_approximation_graph_indices(method, noise):
+    x = np.r_[-1000.0 * np.arange(1, noise + 1), np.arange(20), 100 + np.arange(20) / 64]
+    data = np.column_stack((x, np.zeros_like(x)))
+    clusterer = HDBSCAN(
+        min_cluster_size=15, min_samples=2, branch_detection_data=True
+    ).fit(data)
+    detector = BranchDetector(branch_detection_method=method).fit(clusterer)
+    points, edges = detector.approximation_graph_.to_numpy()
+
+    np.testing.assert_array_equal(points["id"], np.arange(noise, len(data)))
+    parent, child = edges["parent"], edges["child"]
+    assert np.isfinite(edges["mutual_reachability"]).all()
+    # Interior neighbors in the dense cluster are one core distance apart.
+    interior = (parent >= noise + 21) & (child < noise + 39) & (child == parent + 1)
+    assert interior.any()
+    np.testing.assert_allclose(edges["mutual_reachability"][interior], 1 / 64)
+
+
+def test_core_graph_preserves_branch_membership():
+    data = np.random.default_rng(0).normal(size=(60, 2))
+    data[30:, 0] += 4
+    clusterer = HDBSCAN(
+        min_cluster_size=8, min_samples=2, branch_detection_data=True
+    ).fit(data)
+    labels = BranchDetector(
+        branch_detection_method="core", min_cluster_size=3, label_sides_as_branches=True
+    ).fit_predict(clusterer)
+    np.testing.assert_array_equal(np.flatnonzero(labels == labels[0]), [0, 1, 12, 17, 28])
+
+
 def test_trees_numpy_output_formats():
     c = HDBSCAN(min_cluster_size=5, branch_detection_data=True).fit(X)
     b = BranchDetector().fit(c)
