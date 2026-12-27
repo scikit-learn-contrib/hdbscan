@@ -979,7 +979,7 @@ class ApproximationGraph:
         if sub_cluster_probabilities is not None:
             dtypes += [(probability_name, np.float64)]
         self._points = np.empty(self.point_mask.sum(), dtype=dtypes)
-        self._points["id"] = np.arange(self.point_mask.sum())
+        self._points["id"] = np.flatnonzero(self.point_mask)
         self._points["label"] = labels[self.point_mask]
         self._points["probability"] = probabilities[self.point_mask]
         self._points[self.lens_name] = lens_values[self.point_mask]

@@ -457,24 +457,27 @@ def _compute_branch_linkage_of_cluster(
         centralities = 1 / centralities
 
     # Construct cluster approximation graph
+    linkage_indices = None
     if run_core:
-        edges = extract_core_cluster_graph(
-            cluster_mst, core_distances, neighbors[cluster_points], in_cluster_ids
+        edges, linkage_indices = extract_core_cluster_graph(
+            cluster_mst, core_distances, neighbors[cluster_points], in_cluster_ids,
+            cluster_points,
         )
     else:
         max_dist = cluster_mst.T[2].max()
         edges = extract_full_cluster_graph(
-            space_tree, core_distances, cluster_points, in_cluster_ids, max_dist
+            space_tree, core_distances[cluster_points], cluster_points,
+            in_cluster_ids, max_dist,
         )
 
     # Compute linkage over the graph
     return compute_branch_linkage_from_graph(
-        cluster_points, centralities, edges, overridden_labels
+        cluster_points, centralities, edges, overridden_labels, linkage_indices
     )
 
 
 def compute_branch_linkage_from_graph(
-    cluster_points, centralities, edges, overridden_labels
+    cluster_points, centralities, edges, overridden_labels, linkage_indices=None
 ):
     # Set max centrality as 'distance'
     np.maximum(
@@ -484,13 +487,17 @@ def compute_branch_linkage_from_graph(
     )
 
     # Extract MST edges
+    linkage = edges if linkage_indices is None else edges[linkage_indices]
     centrality_mst = minimum_spanning_tree(
         coo_array(
-            (edges[:, 2], (edges[:, 0].astype(np.int32), edges[:, 1].astype(np.int32))),
+            (linkage[:, 2], (linkage[:, 0].astype(np.int32), linkage[:, 1].astype(np.int32))),
             shape=(len(cluster_points), len(cluster_points)),
         ),
         overwrite=True,
     )
+
+    if linkage_indices is not None:
+        edges = np.unique(edges, axis=0)
 
     # Re-label edges with data ids
     edges[:, 0] = cluster_points[edges[:, 0].astype(np.intp)]
@@ -520,6 +527,7 @@ def extract_core_cluster_graph(
     core_distances,
     neighbors,
     in_cluster_ids,
+    cluster_points,
 ):
     """Create a graph connecting all points within each point's core distance."""
     # Allocate output (won't be filled completely)
@@ -542,15 +550,17 @@ def extract_core_cluster_graph(
 
     # Fill mutual reachabilities
     edges[:count, 3] = cluster_spanning_tree[:, 2]
-    np.maximum(
-        core_distances[edges[count:, 0].astype(np.intp)],
-        core_distances[edges[count:, 1].astype(np.intp)],
-        edges[count:, 3],
-    )
+    parents = edges[count:, 0].astype(np.intp)
+    children = edges[count:, 1].astype(np.intp)
+    valid = edges[:, 0] > -1.0
 
-    # Extract unique edges that stay within the cluster
-    edges = np.unique(edges[edges[:, 0] > -1.0, :], axis=0)
-    return edges
+    # Preserve legacy edge multiplicities: sparse linkage sums parallel edges.
+    edges[count:, 3] = np.maximum(core_distances[parents], core_distances[children])
+    _, linkage_indices = np.unique(edges[valid], axis=0, return_index=True)
+
+    local_core = core_distances[cluster_points]
+    edges[count:, 3] = np.maximum(local_core[parents], local_core[children])
+    return edges[valid], linkage_indices
 
 
 def extract_full_cluster_graph(
