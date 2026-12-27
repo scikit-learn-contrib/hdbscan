@@ -4,7 +4,8 @@ Simple tests for flat clustering over HDBSCAN hierarchy
 import warnings
 import numpy as np
 
-from hdbscan import HDBSCAN, approximate_predict
+from hdbscan import (HDBSCAN, all_points_membership_vectors,
+                     approximate_predict, membership_vector)
 from hdbscan.flat import (HDBSCAN_flat,
                           approximate_predict_flat,
                           membership_vector_flat,
@@ -304,6 +305,21 @@ def test_mem_vec_diff_clusters():
     # and all probabilities are <= 1.
     assert_array_less(memberships, np.ones(memberships.shape)+1.e-14)
     return
+
+
+def test_flat_membership_column_order():
+    # With 206 points, cluster IDs 207 and 208 can iterate in reverse order.
+    points, _ = make_blobs(n_samples=206, centers=[(0, 0), (20, 0)],
+                           cluster_std=0.5, random_state=0)
+    clusterer = HDBSCAN(min_cluster_size=60, min_samples=5,
+                        prediction_data=True).fit(points)
+    memberships = all_points_membership_vectors_flat(clusterer, n_clusters=2)
+    assert_array_equal(memberships.argmax(axis=1), clusterer.labels_)
+    assert_array_equal(memberships, all_points_membership_vectors(clusterer))
+
+    queries = points[:10] + 0.1
+    assert_array_equal(membership_vector_flat(clusterer, queries, n_clusters=2),
+                       membership_vector(clusterer, queries))
 
 
 def test_all_points_mem_vec_same_clusters():
