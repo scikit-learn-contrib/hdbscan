@@ -684,6 +684,7 @@ def approximate_predict_scores(clusterer, points_to_predict):
         max_lambda = max_lambdas[potential_cluster]
 
         if max_lambda > 0.0:
+            lambda_ = min(max_lambda, lambda_)
             scores[i] = (max_lambda - lambda_) / max_lambda
         else:
             scores[i] = 0.0
