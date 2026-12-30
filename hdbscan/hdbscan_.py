@@ -1222,7 +1222,6 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
             # Non-precomputed matrices may contain non-finite values.
             # Rows with these values
             X = check_array(X, accept_sparse="csr", ensure_all_finite=False)
-            self._raw_data = X
 
             self._all_finite = is_finite(X)
             if ~self._all_finite:
@@ -1279,6 +1278,7 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
             new_probabilities[finite_index] = self.probabilities_
             self.probabilities_ = new_probabilities
 
+        self._raw_data = X if self.metric != "precomputed" else None
         self._outlier_scores = None
         self._relative_validity = None
         self._prediction_data = None

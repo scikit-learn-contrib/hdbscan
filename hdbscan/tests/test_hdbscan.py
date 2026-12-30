@@ -93,6 +93,19 @@ def test_refit_optional_cached_data(cache, generate_on_fit):
     assert_array_equal(np.asarray(new_data.tree.data), second)
 
 
+@pytest.mark.parametrize("as_sparse", [False, True])
+def test_refit_with_precomputed_distances_discards_raw_data(as_sparse):
+    clusterer = HDBSCAN(gen_min_span_tree=True).fit(X)
+    distances = distance.squareform(distance.pdist(X[::-1]))
+    if as_sparse:
+        distances = sparse.csr_matrix(distances)
+
+    clusterer.set_params(metric="precomputed").fit(distances)
+
+    with pytest.warns(UserWarning, match="No raw data is available"):
+        assert clusterer.minimum_spanning_tree_ is None
+
+
 def test_missing_data():
     """Tests if nan data are treated as infinite distance from all other points and assigned to -1 cluster"""
     model = HDBSCAN().fit(X_missing_data)
