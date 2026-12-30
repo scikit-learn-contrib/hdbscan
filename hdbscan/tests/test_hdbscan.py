@@ -211,6 +211,48 @@ def test_hdbscan_distance_matrix():
     assert validity >= 0.6
 
 
+@pytest.mark.parametrize("max_dist", [0.0, 20.0])
+def test_sparse_explicit_self_distances(max_dist):
+    points = np.array([[0.0], [1.0], [4.0], [10.0]])
+    dense = distance.squareform(distance.pdist(points))
+    graph = sparse.csr_matrix(dense)
+    graph.setdiag(0.0)
+    assert graph.nnz == dense.size
+
+    params = dict(metric="precomputed", min_samples=2, min_cluster_size=2)
+    expected = hdbscan(dense, **params)[4]
+    actual = hdbscan(graph, max_dist=max_dist, **params)[4]
+    assert_array_equal(actual[:, 2], expected[:, 2])
+    assert graph.nnz == dense.size
+
+
+def test_sparse_explicit_self_distances_with_missing_neighbors():
+    # Endpoints have just one neighbor. The explicit self-distance must
+    # not satisfy min_samples and prevent the max_dist fallback.
+    graph = sparse.diags([[1, 2, 3], [1, 2, 3]], [-1, 1], format="csr")
+    graph.setdiag(0.0)
+    tree = hdbscan(
+        graph, metric="precomputed", min_samples=2, min_cluster_size=2, max_dist=10
+    )[4]
+    assert_array_equal(tree[:, 2], [3, 10, 10])
+
+
+@pytest.mark.parametrize("store_diagonal", [False, True])
+def test_sparse_zero_distance_between_distinct_samples(store_diagonal):
+    # The two points at zero are neighbors, even when the diagonal is omitted.
+    points = np.array([[0.0], [0.0], [1.0], [4.0]])
+    dense = distance.squareform(distance.pdist(points))
+    rows, cols = np.where(~np.eye(len(points), dtype=bool))
+    graph = sparse.csr_matrix((dense[rows, cols], (rows, cols)))
+    if store_diagonal:
+        graph.setdiag(0.0)
+
+    params = dict(metric="precomputed", min_samples=2, min_cluster_size=2)
+    expected = hdbscan(dense, **params)[4]
+    actual = hdbscan(graph, **params)[4]
+    assert_array_equal(actual[:, 2], expected[:, 2])
+
+
 def test_hdbscan_sparse_distance_matrix():
     D = distance.squareform(distance.pdist(X))
     D /= np.max(D)
