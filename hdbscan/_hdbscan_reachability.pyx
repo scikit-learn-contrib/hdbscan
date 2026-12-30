@@ -61,7 +61,7 @@ def mutual_reachability(distance_matrix, min_points=5, alpha=1.0):
 
 
 cpdef sparse_mutual_reachability(object lil_matrix, np.intp_t min_points=5,
-                                 float alpha=1.0, float max_dist=0.):
+                                 float alpha=1.0, double max_dist=0.):
 
     cdef np.intp_t i
     cdef np.intp_t j
