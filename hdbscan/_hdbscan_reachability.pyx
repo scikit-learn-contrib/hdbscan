@@ -77,6 +77,10 @@ cpdef sparse_mutual_reachability(object lil_matrix, np.intp_t min_points=5,
 
     for i in range(lil_matrix.shape[0]):
         sorted_row_data = sorted(lil_matrix.data[i])
+        # Dense reachability skips the self-distance. A sparse row may
+        # store that zero explicitly, in addition to zeros for duplicates.
+        if sorted_row_data and sorted_row_data[0] == 0 and i in lil_matrix.rows[i]:
+            sorted_row_data.pop(0)
         if min_points - 1 < len(sorted_row_data):
             core_distance[i] = sorted_row_data[min_points - 1]
         else:
