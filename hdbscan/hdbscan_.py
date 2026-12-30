@@ -8,7 +8,7 @@ import numpy as np
 
 from sklearn.base import BaseEstimator, ClusterMixin
 from sklearn.metrics import pairwise_distances
-from scipy.sparse import issparse
+from scipy.sparse import csr_matrix, issparse
 from sklearn.neighbors import KDTree, BallTree
 from joblib import Memory
 from warnings import warn
@@ -171,8 +171,11 @@ def _hdbscan_sparse_distance_matrix(
     **kwargs
 ):
     assert issparse(X)
-    # Check for connected component on X
-    if csgraph.connected_components(X, directed=False, return_labels=False) > 1:
+    max_dist = kwargs.get("max_dist", 0.0)
+    fill_missing = max_dist > 0 and np.isfinite(max_dist)
+    if not fill_missing and csgraph.connected_components(
+        X, directed=False, return_labels=False
+    ) > 1:
         raise ValueError(
             "Sparse distance matrix has multiple connected "
             "components!\nThat is, there exist groups of points "
@@ -185,19 +188,26 @@ def _hdbscan_sparse_distance_matrix(
 
     # Compute sparse mutual reachability graph
     # if max_dist > 0, max distance to use when the reachability is infinite
-    max_dist = kwargs.get("max_dist", 0.0)
     mutual_reachability_ = sparse_mutual_reachability(
         lil_matrix, min_points=min_samples, max_dist=max_dist, alpha=alpha
     )
-    # Check connected component on mutual reachability
-    # If more than one component, it means that even if the distance matrix X
-    # has one component, there exists with less than `min_samples` neighbors
-    if (
-        csgraph.connected_components(
-            mutual_reachability_, directed=False, return_labels=False
+    n_components, components = csgraph.connected_components(
+        mutual_reachability_, directed=False
+    )
+    if n_components > 1 and fill_missing:
+        if np.any(mutual_reachability_.data > max_dist):
+            raise ValueError(
+                "For disconnected components, max_dist must be at least "
+                "the largest mutual reachability distance."
+            )
+        # At max_dist all components merge. A chain of representatives gives
+        # the same connectivity as filling every missing edge, in linear space.
+        _, reps = np.unique(components, return_index=True)
+        mutual_reachability_ += csr_matrix(
+            (np.full(n_components - 1, max_dist), (reps[:-1], reps[1:])),
+            shape=X.shape,
         )
-        > 1
-    ):
+    elif n_components > 1:
         raise ValueError(
             (
                 "There exists points with less than %s neighbors. "
@@ -578,7 +588,9 @@ def hdbscan(
         the options allowed by metrics.pairwise.pairwise_distances for its
         metric parameter.
         If metric is "precomputed", X is assumed to be a distance matrix and
-        must be square.
+        must be square. For disconnected sparse matrices, pass a positive,
+        finite ``max_dist`` at least as large as all mutual reachability
+        distances to join the components at that distance.
 
     p : int, optional (default=2)
         p value to use if using the minkowski metric.
@@ -943,7 +955,9 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         the options allowed by metrics.pairwise.pairwise_distances for its
         metric parameter.
         If metric is "precomputed", X is assumed to be a distance matrix and
-        must be square.
+        must be square. For disconnected sparse matrices, pass a positive,
+        finite ``max_dist`` at least as large as all mutual reachability
+        distances to join the components at that distance.
 
     p : int, optional (default=None)
         p value to use if using the minkowski metric.

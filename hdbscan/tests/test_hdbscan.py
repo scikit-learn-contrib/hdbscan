@@ -231,6 +231,53 @@ def test_hdbscan_sparse_distance_matrix():
     assert n_clusters_2 == n_clusters
 
 
+def test_sparse_disconnected_max_dist():
+    D = sparse.csr_matrix(
+        ([10.] * 4, ([0, 1, 2, 3], [1, 0, 3, 2])), shape=(4, 4)
+    )
+    params = dict(min_samples=1, min_cluster_size=2, metric="precomputed")
+    with pytest.raises(ValueError, match="multiple connected"):
+        HDBSCAN(**params).fit(D)
+    with pytest.raises(ValueError, match="largest mutual reachability"):
+        HDBSCAN(max_dist=5, **params).fit(D)
+
+    model = HDBSCAN(max_dist=100, **params).fit(D)
+    assert model.labels_[0] == model.labels_[1] >= 0
+    assert model.labels_[2] == model.labels_[3] >= 0
+    assert model.labels_[0] != model.labels_[2]
+    assert_array_equal(model.single_linkage_tree_.to_numpy()[:, 2], [10, 10, 100])
+    assert D.nnz == 4
+
+
+def test_sparse_max_dist_with_isolated_points():
+    D = sparse.csr_matrix(([2., 2.], ([0, 1], [1, 0])), shape=(5, 5))
+    *_, tree, mst = hdbscan(
+        D, metric="precomputed", min_samples=1, min_cluster_size=2,
+        gen_min_span_tree=True, max_dist=8,
+    )
+    assert_array_equal(tree[:, 2], [2, 8, 8, 8])
+    assert_array_equal(np.asarray(mst)[:, 2], [2, 8, 8, 8])
+
+
+def test_sparse_max_dist_with_too_few_neighbors():
+    # The last two points have fewer than two neighbors. Their edge and
+    # the missing connections between components must use the same weight.
+    D = sparse.csr_matrix([
+        [0, .01, .02, 0, 0],
+        [.01, 0, .03, 0, 0],
+        [.02, .03, 0, 0, 0],
+        [0, 0, 0, 0, .01],
+        [0, 0, 0, .01, 0],
+    ])
+    params = dict(metric="precomputed", min_samples=2, min_cluster_size=2)
+    dense = D.toarray()
+    dense[dense == 0] = 0.1
+    np.fill_diagonal(dense, 0)
+    expected = hdbscan(dense, **params)[-2]
+    actual = hdbscan(D, max_dist=0.1, **params)[-2]
+    assert_array_equal(actual[:, 2], expected[:, 2])
+
+
 def test_hdbscan_feature_vector():
     labels, p, persist, ctree, ltree, mtree = hdbscan(X)
     n_clusters_1 = len(set(labels)) - int(-1 in labels)
