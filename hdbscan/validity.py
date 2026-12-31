@@ -1,3 +1,5 @@
+from itertools import combinations
+
 import numpy as np
 from sklearn.metrics import pairwise_distances
 from scipy.spatial.distance import cdist
@@ -343,6 +345,7 @@ def validity_index(X, labels, metric='euclidean',
 
     per_cluster_validity_index : array (n_clusters,)
         The cluster validity index of each individual cluster as an array.
+        Scores are indexed by cluster label. Unused labels have a NaN score.
         The overall validity index is the weighted average of these values.
         Only returned if per_cluster_scores is set to True.
 
@@ -356,16 +359,15 @@ def validity_index(X, labels, metric='euclidean',
     mst_nodes = {}
     mst_edges = {}
 
-    max_cluster_id = labels.max() + 1
-    density_sep = np.inf * np.ones((max_cluster_id, max_cluster_id),
-                                   dtype=np.float64)
-    cluster_validity_indices = np.empty(max_cluster_id, dtype=np.float64)
+    # Only compare clusters that occur. Labels may have gaps after filtering.
+    cluster_ids, sizes = np.unique(labels[labels >= 0], return_counts=True)
+    min_separation = dict.fromkeys(cluster_ids, np.inf)
+    if per_cluster_scores:
+        # Convert before adding one to avoid overflow at e.g. int8(127).
+        length = int(cluster_ids[-1]) + 1 if len(cluster_ids) else 0
+        cluster_validity_indices = np.full(length, np.nan)
 
-    for cluster_id in range(max_cluster_id):
-
-        if np.sum(labels == cluster_id) == 0:
-            continue
-
+    for cluster_id in cluster_ids:
         distances_for_mst, core_distances[
             cluster_id] = distances_between_points(
             X,
@@ -382,47 +384,36 @@ def validity_index(X, labels, metric='euclidean',
             internal_minimum_spanning_tree(distances_for_mst)
         density_sparseness[cluster_id] = mst_edges[cluster_id].T[2].max()
 
-    for i in range(max_cluster_id):
-
-        if np.sum(labels == i) == 0:
-            continue
-
-        internal_nodes_i = mst_nodes[i]
-        for j in range(i + 1, max_cluster_id):
-
-            if np.sum(labels == j) == 0:
-                continue
-
-            internal_nodes_j = mst_nodes[j]
-            density_sep[i, j] = density_separation(
-                X, labels, i, j,
-                internal_nodes_i, internal_nodes_j,
-                core_distances[i], core_distances[j],
-                metric=metric, no_coredist=mst_raw_dist,
-                **kwd_args
-            )
-            density_sep[j, i] = density_sep[i, j]
+    # Each pair contributes to two minima. There is no need to retain the
+    # full matrix of separations, especially for sparse cluster labels.
+    for i, j in combinations(cluster_ids, 2):
+        separation = density_separation(
+            X, labels, i, j,
+            mst_nodes[i], mst_nodes[j],
+            core_distances[i], core_distances[j],
+            metric=metric, no_coredist=mst_raw_dist,
+            **kwd_args
+        )
+        min_separation[i] = np.minimum(min_separation[i], separation)
+        min_separation[j] = np.minimum(min_separation[j], separation)
 
     n_samples = float(X.shape[0])
     result = 0
 
-    for i in range(max_cluster_id):
-
-        if np.sum(labels == i) == 0:
-            continue
-
-        min_density_sep = density_sep[i].min()
-        cluster_validity_indices[i] = (
+    for i, cluster_size in zip(cluster_ids, sizes):
+        min_density_sep = min_separation[i]
+        score = (
             (min_density_sep - density_sparseness[i]) /
             max(min_density_sep, density_sparseness[i])
         )
+        if per_cluster_scores:
+            cluster_validity_indices[int(i)] = score
 
         if verbose:
             print("Minimum density separation: " + str(min_density_sep))
             print("Density sparseness: " + str(density_sparseness[i]))
 
-        cluster_size = np.sum(labels == i)
-        result += (cluster_size / n_samples) * cluster_validity_indices[i]
+        result += (cluster_size / n_samples) * score
 
     if per_cluster_scores:
         return result, cluster_validity_indices

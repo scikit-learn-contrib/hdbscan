@@ -97,3 +97,35 @@ def test_validity_index_precomputed_mst_raw_dist():
                             metric="precomputed", d=1, mst_raw_dist=True)
 
     assert_allclose(actual, expected, rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("dtype", [np.int8, np.int64])
+def test_validity_index_nonconsecutive_labels(dtype):
+    points = np.array([0., .5, 1., 1.5, 2., 10., 15., 15.5, 16., 16.5])[:, None]
+    dense = np.array([0] * 5 + [-1] + [1] * 4)
+    labels = np.array([2] * 5 + [-1] + [127] * 4, dtype=dtype)
+
+    expected, scores = validity_index(points, dense, per_cluster_scores=True)
+    actual, sparse_scores = validity_index(points, labels, per_cluster_scores=True)
+
+    assert_allclose(validity_index(points, labels), expected)
+    assert_allclose(actual, expected)
+    assert sparse_scores.shape == (128,)
+    assert_allclose(sparse_scores[[2, 127]], scores)
+    assert np.isnan(np.delete(sparse_scores, [2, 127])).all()
+
+
+def test_validity_index_boolean_labels():
+    points = np.array([0., .5, 1., 1.5, 2., 10., 15., 15.5, 16., 16.5])[:, None]
+    labels = np.repeat([False, True], 5)
+    _, expected = validity_index(points, labels.astype(int), per_cluster_scores=True)
+    _, scores = validity_index(points, labels, per_cluster_scores=True)
+    assert_allclose(scores, expected)
+
+
+def test_validity_index_only_noise():
+    points = np.arange(5.)[:, None]
+    labels = np.full(5, -1)
+    score, clusters = validity_index(points, labels, per_cluster_scores=True)
+    assert score == 0
+    assert clusters.size == 0
