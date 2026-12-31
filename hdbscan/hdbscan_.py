@@ -475,12 +475,11 @@ def remap_single_linkage_tree(tree, internal_to_raw, outliers):
             tree[i, 1] = right + outlier_count
 
     outlier_tree = np.zeros((len(outliers), 4))
-    last_cluster_id = tree[tree.shape[0] - 1][0:2].max()
-    last_cluster_size = tree[tree.shape[0] - 1][3]
+    # Linkage row i forms cluster n_samples + i. When only two samples
+    # are finite, both children of the last merge are raw sample indices.
+    root_id = finite_count + outlier_count + len(tree) - 1
     for i, outlier in enumerate(outliers):
-        outlier_tree[i] = (outlier, last_cluster_id + 1, np.inf, last_cluster_size + 1)
-        last_cluster_id += 1
-        last_cluster_size += 1
+        outlier_tree[i] = (outlier, root_id + i, np.inf, finite_count + i + 1)
     tree = np.vstack([tree, outlier_tree])
     return tree
 

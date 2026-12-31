@@ -3,6 +3,7 @@ Tests for HDBSCAN clustering algorithm
 Shamelessly based on (i.e. ripped off from) the DBSCAN test code
 """
 import numpy as np
+from scipy.cluster.hierarchy import is_valid_linkage
 from scipy.spatial import distance
 from scipy import sparse
 from scipy import stats
@@ -104,6 +105,17 @@ def test_missing_data():
     clean_indices = list(range(1, 5)) + list(range(6, 200))
     clean_model = HDBSCAN().fit(X_missing_data[clean_indices])
     assert np.allclose(clean_model.labels_, model.labels_[clean_indices])
+
+
+@pytest.mark.parametrize("values", [[0, 1, np.nan], [0, np.nan, 1, np.nan]])
+def test_linkage_with_two_finite_points(values):
+    model = HDBSCAN(min_cluster_size=2, min_samples=1).fit(np.array(values)[:, None])
+    linkage = model.single_linkage_tree_.to_numpy()
+
+    assert is_valid_linkage(linkage)
+    n = len(values)
+    assert_array_equal(linkage[1:, 1], np.arange(n, 2 * n - 2))
+    assert_array_equal(linkage[:, 3], np.arange(2, n + 1))
 
 
 def if_matplotlib(func):
