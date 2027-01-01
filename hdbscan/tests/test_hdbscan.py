@@ -825,6 +825,19 @@ def test_hdbscan_no_centroid_medoid_for_noise():
         clusterer.weighted_cluster_medoid(-1)
 
 
+@pytest.mark.parametrize("epsilon", [np.float32(1.25), np.float64(1.25)])
+def test_hdbscan_numpy_epsilon(epsilon):
+    expected = HDBSCAN(cluster_selection_epsilon=float(epsilon)).fit_predict(X)
+    labels = HDBSCAN(cluster_selection_epsilon=epsilon).fit_predict(X)
+    assert_array_equal(labels, expected)
+
+
+@pytest.mark.parametrize("epsilon", [np.float64(-0.1), np.float64(np.nan)])
+def test_hdbscan_invalid_numpy_epsilon(epsilon):
+    with pytest.raises(ValueError, match="Epsilon"):
+        HDBSCAN(cluster_selection_epsilon=epsilon).fit(X)
+
+
 def test_hdbscan_allow_single_cluster_with_epsilon():
     np.random.seed(0)
     no_structure = np.random.rand(150, 2)
