@@ -714,7 +714,10 @@ def hdbscan(
     if min_cluster_size == 1:
         raise ValueError("Min cluster size must be greater than one")
 
-    if np.issubdtype(type(cluster_selection_epsilon), np.integer):
+    if np.issubdtype(type(cluster_selection_epsilon), np.integer) or (
+        isinstance(cluster_selection_epsilon, np.floating)
+        and np.isfinite(cluster_selection_epsilon)
+    ):
         cluster_selection_epsilon = float(cluster_selection_epsilon)
 
     if type(cluster_selection_epsilon) is not float or cluster_selection_epsilon < 0.0:
