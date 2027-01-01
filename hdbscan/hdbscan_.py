@@ -1063,7 +1063,7 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         have values assigned proportional to the degree that they
         persist as part of the cluster.
 
-    cluster_persistence_ : ndarray, shape (n_clusters, )
+    ``cluster_persistence_`` : ndarray, shape (n_clusters, )
         Stability of each selected cluster, normalized using its number of
         assigned points and the largest lambda in the condensed tree. This
         dimensionless score can be below ``cluster_selection_persistence``.
