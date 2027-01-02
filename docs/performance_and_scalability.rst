@@ -193,7 +193,7 @@ Now we need to plot the results so we can see what is going on. The
 catch is that we have several datapoints for each dataset size and
 ultimately we would like to try and fit a curve through all of it to get
 the general scaling trend. Fortunately
-`seaborn <http://stanford.edu/~mwaskom/software/seaborn/>`__ comes to
+`seaborn <https://seaborn.pydata.org/>`__ comes to
 the rescue here by providing ``regplot`` which plots a regression
 through a dataset, supports higher order regression (we should probably
 use order two as most algorithms are effectively quadratic) and handles

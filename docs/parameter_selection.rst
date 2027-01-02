@@ -118,7 +118,7 @@ intuitions, but only if we fix ``min_samples``.
     a fixed ``min_samples`` value, especially for larger dataset sizes, 
     you can cache the hard computation, and recompute only the relatively
     cheap flat cluster extraction using the ``memory`` parameter, which 
-    makes use of `joblib <https://pythonhosted.org/joblib/>`_
+    makes use of `joblib <https://joblib.readthedocs.io/en/stable/>`_
 
 .. _min_samples_label:
 
